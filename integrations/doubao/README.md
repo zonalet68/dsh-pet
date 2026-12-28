@@ -38,3 +38,7 @@
 dbx upload --source personal   # 上传到个人版
 dbx share                      # 生成分享链接
 ```
+
+## 来源与许可
+
+本插件只是给 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)（MIT License，Copyright (c) 2026 PC2005-cloud）的 npm 包 `dsh-pet@0.4.14` 做一层安装/管理外壳，未修改上游源码；桌面宠物本体及其许可归上游作者，沿用 MIT，完整文本见仓库根目录 [LICENSE](../../LICENSE)。
