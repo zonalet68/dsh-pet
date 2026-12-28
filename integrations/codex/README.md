@@ -37,3 +37,7 @@ Codex 侧原本在用的那套脚本，原样放这里。宠物本体仍是 npm 
 - `pet-checkin-daemon.mjs` 读的 runtime 路径也写死在 `%USERPROFILE%\.codex\integrations\codex-pet\data\standalone-runtime.json`，搬目录要同步改。
 - 和豆包版不要同时开：同一个 3080 端口只能有一只桌宠。
 - 这套是直接改构建产物的应对方案（包内缺 `tsconfig.json`，`tsdown` 装不起来，无法重新编译）；上游若后续把 `trae-cn` 路由和千问云路由编进 `lib`，可自行简化补丁。
+
+## 来源与许可
+
+基于 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)（MIT License，Copyright (c) 2026 PC2005-cloud），遵循其 MIT 许可，完整文本见仓库根目录 [LICENSE](../../LICENSE)。本目录只是运行时脚本，不修改上游源码。
