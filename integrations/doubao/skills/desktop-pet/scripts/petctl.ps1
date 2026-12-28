@@ -71,7 +71,7 @@ switch ($Verb) {
         } else {
             Write-Output '桌宠：启动没成功，看 launcher.err.log'
             $errLog = Join-Path $dataDir 'launcher.err.log'
-            if (Test-Path $errLog) { Get-Content -LiteralPath $errLog -Tail 8 }
+            if (Test-Path -LiteralPath $errLog) { Get-Content -LiteralPath $errLog -Tail 8 }
         }
         break
     }
@@ -82,8 +82,24 @@ switch ($Verb) {
             try { Invoke-RestMethod -Method Post -Uri "$base/shutdown" -Headers @{ 'x-dsh-pet-token' = $rt.token } -TimeoutSec 5 | Out-Null } catch { }
         }
         Start-Sleep -Seconds 2
-        Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*$root*" } | ForEach-Object {
-            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+        # 只清理桌宠自己的 node/electron 进程；跳过本进程及其祖先进程，避免把正在执行本脚本的终端一起杀掉
+        $procs = @(Get-CimInstance Win32_Process)
+        $parentOf = @{}
+        foreach ($p in $procs) { $parentOf[[int]$p.ProcessId] = [int]$p.ParentProcessId }
+        $skip = @{}
+        $cur = [int]$PID
+        while ($cur -and -not $skip.ContainsKey($cur)) {
+            $skip[$cur] = $true
+            if (-not $parentOf.ContainsKey($cur)) { break }
+            $cur = $parentOf[$cur]
+        }
+        foreach ($p in $procs) {
+            if ($skip.ContainsKey([int]$p.ProcessId)) { continue }
+            if (-not $p.CommandLine) { continue }
+            if ($p.CommandLine.IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
+            if ($p.Name -match '^(node|electron)\.exe$') {
+                Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+            }
         }
         Write-Output '桌宠：已停止'
         break
