@@ -13,6 +13,7 @@ $app = Join-Path $root 'node_modules\dsh-pet'
 $dataDir = Join-Path $app 'data'
 $runtimeFile = Join-Path $dataDir 'standalone-runtime.json'
 $cfgFile = Join-Path $dataDir 'main-config.jsonc'
+$pauseFile = Join-Path $dataDir 'agent-paused'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 function Get-Runtime() {
@@ -56,9 +57,19 @@ switch ($Verb) {
         Write-Output ("程序目录：{0}" -f $health.pluginRoot)
         $bp = Get-BalanceProviderFromConfig
         Write-Output ("配置的余额来源：{0}" -f $(if ($bp) { $bp } else { '跟随/未设置' }))
+        $watchCount = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue | Where-Object {
+            $_.CommandLine -and $_.CommandLine -match 'agent-watch\.ps1' -and $_.CommandLine.IndexOf($app, [StringComparison]::OrdinalIgnoreCase) -ge 0
+        }).Count
+        $pausedMark = Test-Path -LiteralPath $pauseFile
+        if ($watchCount -gt 0) {
+            Write-Output ("跟随 Agent 启停：已启用{0}" -f $(if ($pausedMark) { '（已手动暂停，start 可恢复）' } else { '' }))
+        } else {
+            Write-Output '跟随 Agent 启停：未启用'
+        }
         break
     }
     'start' {
+        Remove-Item -LiteralPath $pauseFile -Force -ErrorAction SilentlyContinue
         & (Join-Path $root 'start-pet.ps1') -Port $Port | Out-Null
         $health = $null
         for ($i = 0; $i -lt 40; $i++) {
@@ -76,6 +87,9 @@ switch ($Verb) {
         break
     }
     'stop' {
+        # 写暂停标记：跟随 Agent 的守护进程看到它就不会再把桌宠拉起来；start 会清掉
+        New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
+        Set-Content -LiteralPath $pauseFile -Value '' -Encoding ASCII
         $rt = Get-Runtime
         if ($rt) {
             $base = "http://127.0.0.1:$($rt.port)"
@@ -168,8 +182,15 @@ switch ($Verb) {
     }
     'uninstall' {
         if (-not $Yes) { throw '卸载会删除桌宠程序与配置。确认后加 -Yes 再运行：petctl.ps1 uninstall -Yes' }
+        # 先停掉跟随 Agent 的守护进程，再停桌宠、删自启项、删目录
+        foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue)) {
+            if ($p.ProcessId -ne $PID -and $p.CommandLine -and $p.CommandLine -match 'agent-watch\.ps1' -and $p.CommandLine.IndexOf($app, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+            }
+        }
         & (Join-Path $root 'petctl.ps1') stop | Out-Null
         Remove-ItemProperty -Path $runKey -Name 'DoubaoDesktopPet' -ErrorAction SilentlyContinue
+        Remove-ItemProperty -Path $runKey -Name 'DoubaoDesktopPetWatch' -ErrorAction SilentlyContinue
         for ($i = 0; $i -lt 5; $i++) {
             Start-Sleep -Milliseconds 1500
             try { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop; break } catch { }

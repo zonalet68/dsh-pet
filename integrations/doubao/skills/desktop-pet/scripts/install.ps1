@@ -3,7 +3,9 @@ param(
     [string]$Version = '0.4.14',
     [string]$PetName = '蓝毛小女仆',
     [switch]$NoAutoStart,
-    [switch]$NoStart
+    [switch]$NoStart,
+    [switch]$NoFollowAgent,
+    [string]$WatchTargets = 'DoubaoWork.exe'
 )
 # 一键安装桌宠（dsh-pet 独立模式）。
 # 安装目录：%LOCALAPPDATA%\DoubaoDesktopPet（可用 -Root 环境变量 DOUBAO_PET_ROOT 覆盖）
@@ -113,12 +115,28 @@ Step '安装启动器'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start-pet.ps1') -Destination (Join-Path $root 'start-pet.ps1') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'petctl.ps1') -Destination (Join-Path $root 'petctl.ps1') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'uninstall.ps1') -Destination (Join-Path $root 'uninstall.ps1') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'agent-watch.ps1') -Destination (Join-Path $root 'agent-watch.ps1') -Force
+
+$watchScript = Join-Path $root 'agent-watch.ps1'
+$pauseFile = Join-Path $dataDir 'agent-paused'
+$startScript = Join-Path $root 'start-pet.ps1'
+$watchLog = Join-Path $dataDir 'agent-watch.log'
+$watchArgs = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $watchScript + '" -AppRoot "' + $app + '" -StartScript "' + $startScript + '" -Targets "' + $WatchTargets + '" -PauseFile "' + $pauseFile + '" -LogFile "' + $watchLog + '"'
 
 if (-not $NoAutoStart) {
-    Step '注册开机自启（DoubaoDesktopPet）'
-    $cmd = 'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $root 'start-pet.ps1') + '"'
-    Set-ItemProperty -Path $runKey -Name 'DoubaoDesktopPet' -Value $cmd
-    Write-Output '    已注册；不想要开机自启可运行 uninstall 或删掉该自启项'
+    if ($NoFollowAgent) {
+        Step '注册开机自启（DoubaoDesktopPet，不跟随豆包启停）'
+        $cmd = 'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $startScript + '"'
+        Set-ItemProperty -Path $runKey -Name 'DoubaoDesktopPet' -Value $cmd
+        Remove-ItemProperty -Path $runKey -Name 'DoubaoDesktopPetWatch' -ErrorAction SilentlyContinue
+        Write-Output '    已注册；不想要开机自启可运行 uninstall 或删掉该自启项'
+    } else {
+        Step ("注册开机自启（DoubaoDesktopPetWatch，跟随 {0} 启停）" -f $WatchTargets)
+        $watchCmd = 'powershell.exe ' + $watchArgs
+        Set-ItemProperty -Path $runKey -Name 'DoubaoDesktopPetWatch' -Value $watchCmd
+        Remove-ItemProperty -Path $runKey -Name 'DoubaoDesktopPet' -ErrorAction SilentlyContinue
+        Write-Output '    已注册；豆包工作启动时桌宠跟着启动，退出时桌宠跟着关闭'
+    }
 }
 
 if ($NoStart) {
@@ -127,6 +145,7 @@ if ($NoStart) {
     exit 0
 }
 
+Remove-Item -LiteralPath $pauseFile -Force -ErrorAction SilentlyContinue
 Step '启动并自检'
 & (Join-Path $root 'start-pet.ps1') -Port $Port | Out-Null
 $ok = $false
@@ -145,6 +164,28 @@ if (-not $ok) {
 }
 
 Write-Output 'installed'
+
+if (-not $NoFollowAgent) {
+    # 清掉同目录残留的旧守护进程，再以脱离句柄的方式启动新的
+    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue)) {
+        if ($p.ProcessId -ne $PID -and $p.CommandLine -and $p.CommandLine -match 'agent-watch\.ps1' -and $p.CommandLine.IndexOf($app, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+        }
+    }
+    # 用 Start-Process + 隐藏窗口启动守护进程（脱离当前控制台）；不要包 cmd /c 或走 WMI，实测会被拒
+    $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if (-not (Test-Path -LiteralPath $psExe)) { $psExe = 'powershell.exe' }
+    $wArgs = @('-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $watchScript + '"'),
+        '-AppRoot', ('"' + $app + '"'), '-StartScript', ('"' + $startScript + '"'), '-Targets', ('"' + $WatchTargets + '"'),
+        '-PauseFile', ('"' + $pauseFile + '"'), '-LogFile', ('"' + $watchLog + '"'))
+    try {
+        Start-Process -FilePath $psExe -ArgumentList $wArgs -WindowStyle Hidden -ErrorAction Stop | Out-Null
+    } catch {
+        Write-Output ("跟随进程启动失败：{0}" -f $_.Exception.Message)
+    }
+    Write-Output ("跟随进程已启动：{0}（关闭它即关闭桌宠跟随）" -f $WatchTargets)
+}
+
 Write-Output ("安装目录: {0}" -f $root)
 Write-Output ("端口: {0}   余额来源: {1}" -f $Port, $(if ($provider) { $provider } else { '未设置' }))
 Write-Output ("状态: {0}  uptime={1}s pid={2}" -f $health.name, $health.uptimeSec, $health.pid)

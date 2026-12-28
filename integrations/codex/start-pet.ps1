@@ -1,3 +1,6 @@
+param(
+    [int]$Port = 0
+)
 # PowerShell 5.1 compatible launcher. Starts dsh-pet standalone hidden and returns.
 # Idempotent: exits early when the pet service already answers on its port.
 $ErrorActionPreference = 'Stop'
@@ -9,8 +12,9 @@ $runtimeFile = Join-Path $dataDir 'standalone-runtime.json'
 
 if (-not (Test-Path -LiteralPath $entry)) { throw "Pet entry not found: $entry" }
 
-# Reuse the recorded port when present; fall back to the default 3080.
+# Reuse the recorded port when present; fall back to -Port or the default 3080.
 $port = 3080
+if ($Port -gt 0) { $port = $Port }
 if (Test-Path -LiteralPath $runtimeFile) {
     try {
         $rt = Get-Content -LiteralPath $runtimeFile -Raw | ConvertFrom-Json

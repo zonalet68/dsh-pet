@@ -10,15 +10,22 @@
 
 - `plugin.json`：插件清单（名称 `doubao-desktop-pet`，显示名「桌宠管家」）。
 - `skills/desktop-pet/SKILL.md`：技能说明与命令表。
-- `skills/desktop-pet/scripts/install.ps1`：装 `dsh-pet`（npm 包，0.4.14）到 `%LOCALAPPDATA%\DoubaoDesktopPet`，写配置、打余额补丁、注册开机自启、启动自检。
-- `skills/desktop-pet/scripts/petctl.ps1`：`status / start / stop / restart / providers / balance / provider / config / uninstall`。
+- `skills/desktop-pet/scripts/install.ps1`：装 `dsh-pet`（npm 包，0.4.14）到 `%LOCALAPPDATA%\DoubaoDesktopPet`，写配置、打余额补丁、注册开机自启（默认 `DoubaoDesktopPetWatch` 跟随豆包启停）、启动自检并拉起守护。
+- `skills/desktop-pet/scripts/petctl.ps1`：`status / start / stop / restart / providers / balance / provider / config / uninstall`；`stop` 会写暂停标记暂停跟随，`start` 恢复。
 - `skills/desktop-pet/scripts/patch-providers.mjs`：给构建产物注入可选的 Trae CN、千问云余额路由（本机没有对应桥接或 CLI 时自动跳过）。
-- `skills/desktop-pet/scripts/start-pet.ps1`、`uninstall.ps1`：启动器与卸载入口。
+- `skills/desktop-pet/scripts/agent-watch.ps1`：跟随守护。检测 `DoubaoWork.exe` 在跑才拉起桌宠，豆包工作退出后自动停掉桌宠；手动 `stop` 暂停跟随，`start` 恢复；同一安装目录只允许一个守护。
+- `skills/desktop-pet/scripts/start-pet.ps1`、`uninstall.ps1`：启动器（支持 `-Port`）与卸载入口。
+
+## 跟随豆包启停（默认行为）
+
+- 安装即生效：`install.ps1` 注册 `HKCU\...\Run\DoubaoDesktopPetWatch` 并在自检后启动守护；关闭豆包工作后 2 秒内桌宠自动退出，再打开豆包工作自动拉起。
+- 其他 Agent 若要接入：直接复用 `agent-watch.ps1`，或用 `install.ps1 -WatchTargets "你的进程名.exe"` 指向自己的宿主进程；不想跟随时加 `-NoFollowAgent` 退回开机常驻。
+- 验证方式：`petctl.ps1 status` 查看「跟随 Agent 启停」状态；日志在 `data\agent-watch.log`。
 
 ## 边界
 
 - 仅 Windows；需要本机 Node.js 20+（建议 22）。
-- 安装会写 `%LOCALAPPDATA%` 和 `HKCU\...\Run\DoubaoDesktopPet` 自启项；卸载会清理这两处。
+- 安装会写 `%LOCALAPPDATA%` 和 `HKCU\...\Run\DoubaoDesktopPetWatch` 自启项（`-NoFollowAgent` 时写 `DoubaoDesktopPet`）；卸载会清理这两处、守护进程和桌宠进程。
 - 首次启动会自动下载 Electron（约 100 MB，npmmirror），之后复用缓存。
 - 余额：内置 DeepSeek 官方等通用来源；Trae CN 需要本机有 Trae 桥接且进程在跑，千问云需要本机 `@qianwenai/qianwen-cli` 已登录。缺依赖只是少一家，不影响其他功能。
 - 两版不要同时开，3080 端口只能有一只桌宠在跑。
