@@ -71,7 +71,7 @@ switch ($Verb) {
         } else {
             Write-Output '桌宠：启动没成功，看 launcher.err.log'
             $errLog = Join-Path $dataDir 'launcher.err.log'
-            if (Test-Path -LiteralPath $errLog) { Get-Content -LiteralPath $errLog -Tail 8 }
+            if (Test-Path $errLog) { Get-Content -LiteralPath $errLog -Tail 8 }
         }
         break
     }
