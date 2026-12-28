@@ -1,5 +1,7 @@
 # dsh-pet 的两个版本：豆包版 · Codex 版
 
+> **来源与许可**：上游仓库是 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)（MIT License，Copyright (c) 2026 PC2005-cloud）。本分支 `doubao-codex` 是它的 fork，只新增本 `integrations/` 目录（豆包版与 Codex 版的接入脚本、插件清单及文档），未修改上游源码；沿用上游 MIT 许可，完整许可文本见仓库根目录 [LICENSE](../LICENSE)。
+
 本分支（`doubao-codex`）在 dsh-pet 0.4.14 之上同时放了两套接入方式。两边跑的是同一只桌宠（独立模式 `node lib/standalone.js --port <端口>`，Electron 透明置顶窗，默认端口 3080），区别只在「谁装、谁管、装到哪」。
 
 | 版本 | 目录 | 适用 | 入口 |
