@@ -116,7 +116,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'uninstall.ps1') -Destination (J
 
 if (-not $NoAutoStart) {
     Step '注册开机自启（DoubaoDesktopPet）'
-    $cmd = 'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $root 'start-pet.ps1') + '"' + ''
+    $cmd = 'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $root 'start-pet.ps1') + '"'
     Set-ItemProperty -Path $runKey -Name 'DoubaoDesktopPet' -Value $cmd
     Write-Output '    已注册；不想要开机自启可运行 uninstall 或删掉该自启项'
 }
