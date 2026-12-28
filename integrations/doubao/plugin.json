@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "doubao-desktop-pet",
+  "description": "在用户本机安装并管理一只桌面透明小窗桌宠（dsh-pet 独立模式）：一键安装、启动/停止、查看余额、切换余额供应商、卸载。适合“帮我装个桌宠”“桌宠不见了”“看看还剩多少额度”这类请求。只在 Windows 上有完整支持，所有数据留在本机。",
+  "extensions": {
+    "com.doubao": {
+      "displayName": {
+        "zh": "桌宠管家"
+      },
+      "displayDescription": {
+        "zh": "在本机装一只常驻桌面的透明小窗桌宠，可拖拽、有托盘和右键菜单。内置通用余额（DeepSeek 官方等）；如果本机已装 Trae 桥接或千问云 CLI，会自动多出对应两家额度，并在右键“查询列表”里切换。安装目录默认在 %LOCALAPPDATA%\\DoubaoDesktopPet，随时可一键卸载，不写注册表以外的系统位置。"
+      },
+      "icon": "./com.doubao/assets/icon.jpg",
+      "chatIcon": "./com.doubao/assets/icon.jpg"
+    }
+  }
+}
