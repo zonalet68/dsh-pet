@@ -1,0 +1,39 @@
+# Codex / DeepSeek Harness 版（独立模式 + 三家余额 + 签到守护）
+
+Codex 侧原本在用的那套脚本，原样放这里。宠物本体仍是 npm 包 `dsh-pet@0.4.14`，装在 `%USERPROFILE%\.codex\integrations\codex-pet`（`.codex` 自带解包目录），用它的独立模式 `lib/standalone.js` 跑成桌面透明小窗。
+
+## 文件
+
+| 文件 | 作用 |
+| --- | --- |
+| `patch-standalone-providers.mjs` | 给 `lib/standalone.js` 注入三条能力：`trae-cn` 余额路由、`qianwen-cloud` 余额路由（走本机 qianwen CLI 的 OAuth 登录态）、`codexFollowProvider()`（读 `~/.codex-session-delete/codex-plus.log` 最近一次 `protocol_proxy.upstream_request` 的 relayId，映射到在用那家）。幂等，带 marker，打过直接 `already-patched`。 |
+| `start-pet.ps1` | 启动器（幂等，先探 `http://127.0.0.1:3080/health`，已跑就退出）。 |
+| `start-checkin-daemon.ps1` | 启动签到守护（幂等，按命令行里的 `pet-checkin-daemon` 判重）。 |
+| `pet-checkin-daemon.mjs` | 用桌宠公开的第三方菜单 API（`POST /menu/item` 注册 + `GET /menu/events` 长轮询）在右键菜单加一项「Trae 签到」，点了就去桥接 `POST /v1/checkin` 领奖励，再 `POST /broadcast` 弹气泡；桌宠重启会重新注册。 |
+
+## 安装步骤
+
+1. 拿到包体：`dsh-pet@0.4.14` 装到 `%USERPROFILE%\.codex\integrations\codex-pet`（或直接用 Codex 侧已有的 `codex-pet` 目录），确认 `lib\standalone.js` 在。
+2. 打补丁：`node patch-standalone-providers.mjs`。脚本里 `root` 写死为 `%USERPROFILE%\.codex\integrations\codex-pet`，备份写到 `%USERPROFILE%\Desktop\ALL\DeepSeek harness\存档备份`（目录不存在时跳过备份，仍会打补丁）。
+3. 配置：`data\main-config.jsonc`（`balanceProvider` 主页留空即“跟随”，或写成 `trae-cn` / `qianwen-cloud` / `deepseek-official`），同目录建空文件 `.enabled`。
+4. 启动：`powershell -NoProfile -ExecutionPolicy Bypass -File start-pet.ps1`，然后 `powershell -NoProfile -ExecutionPolicy Bypass -File start-checkin-daemon.ps1`。
+5. 开机自启（HKCU）：
+   - `CodexPet` → `powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "<脚本目录>\start-pet.ps1"`
+   - `CodexPetCheckin` → 同上，指向 `start-checkin-daemon.ps1`
+
+## 三家余额（实测值仅供参考）
+
+| provider id | shape | 来源 |
+| --- | --- | --- |
+| `trae-cn` | points | `~/.codex/data/trae-codex-bridge/config.json` 的 port/token，请求 `/v1/credits`，示例：剩余 0 / 共 5100 Credits |
+| `qianwen-cloud` | custom | 本机 `qianwen` CLI：`billing balance summary`（现金）+ `benefit coupon --status active`（同学生代金券）；第 1 页代金券，第 2 页现金 |
+| `deepseek-official` | money | 包内置，读 DeepSeek 官方余额（需先经 `/standalone-ai/settings` 写入 Key） |
+
+另外包自带的 `opencode-go`、`commandcode`、`deepseek-account` 等也在 `providers` 列表里。
+
+## 注意
+
+- 升级或重装 `codex-pet` 后补丁会被覆盖，重跑 `patch-standalone-providers.mjs` 即可恢复全部改动（幂等）。
+- `pet-checkin-daemon.mjs` 读的 runtime 路径也写死在 `%USERPROFILE%\.codex\integrations\codex-pet\data\standalone-runtime.json`，搬目录要同步改。
+- 和豆包版不要同时开：同一个 3080 端口只能有一只桌宠。
+- 这套是直接改构建产物的应对方案（包内缺 `tsconfig.json`，`tsdown` 装不起来，无法重新编译）；上游若后续把 `trae-cn` 路由和千问云路由编进 `lib`，可自行简化补丁。
